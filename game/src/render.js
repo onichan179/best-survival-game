@@ -2,7 +2,7 @@
 // and end screens. The playfield is a fixed 1280x720 logical area, scaled to
 // the window, so the game looks the same at any window size.
 
-import { BUILD, DAWNS_TO_WIN, DAY_LENGTH, FIELD, FONT, NIGHT_START, PALETTE, PLAYER } from './config.js';
+import { ALPHA, BUILD, DAWNS_TO_WIN, DAY_LENGTH, FIELD, FONT, NIGHT_START, PALETTE, PLAYER } from './config.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -136,6 +136,25 @@ export function createRenderer(canvas) {
       ctx.lineTo(2, -4);
       ctx.closePath();
       ctx.fill();
+    } else if (node.kind === 'herb') {
+      ctx.strokeStyle = mix(PALETTE.herbLeaf, '#5a9e4b', light);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.lineTo(-6, -12);
+      ctx.moveTo(0, 4);
+      ctx.lineTo(0, -16);
+      ctx.moveTo(0, 4);
+      ctx.lineTo(6, -12);
+      ctx.stroke();
+      if (node.hits > 0) {
+        ctx.fillStyle = mix('#6b4a8a', PALETTE.herbBloom, light);
+        for (const [bx, by] of [[-6, -13], [0, -17], [6, -13]]) {
+          ctx.beginPath();
+          ctx.arc(bx, by, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     } else {
       ctx.fillStyle = mix(PALETTE.berryLeaf, '#4c8a44', light);
       ctx.beginPath();
@@ -226,13 +245,17 @@ export function createRenderer(canvas) {
 
   function drawWolf(wolf, light, time) {
     const bob = Math.sin(time * 8 + wolf.x * 0.05) * 1.5;
+    const s = wolf.isAlpha ? 1.45 : 1;
+    const fur = wolf.isAlpha ? PALETTE.alphaFur : PALETTE.wolf;
+    const furDark = wolf.isAlpha ? PALETTE.alphaDark : PALETTE.wolfDark;
     ctx.save();
     ctx.translate(wolf.x, wolf.y + bob * 0.4);
+    ctx.scale(s, s);
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.beginPath();
     ctx.ellipse(0, 12, 18, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = mix(PALETTE.wolfDark, PALETTE.wolf, light);
+    ctx.fillStyle = mix(furDark, fur, light);
     ctx.beginPath();
     ctx.ellipse(0, 0, 20, 11, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -246,15 +269,33 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
+    ctx.moveTo(16, -13);
+    ctx.lineTo(19, -21);
+    ctx.lineTo(23, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
     ctx.moveTo(-18, 2);
     ctx.quadraticCurveTo(-30, -2 + bob, -26, -10);
     ctx.quadraticCurveTo(-20, -4, -16, -2);
     ctx.closePath();
     ctx.fill();
-    if (light < 0.6) {
-      ctx.fillStyle = PALETTE.wolfEye;
+    if (wolf.isAlpha) {
+      // A dark mane along the Alpha's back.
+      ctx.fillStyle = mix('#1c1c22', '#2e2e38', light);
       ctx.beginPath();
-      ctx.arc(18, -8, 2.2, 0, Math.PI * 2);
+      ctx.moveTo(-14, -8);
+      ctx.lineTo(-8, -18);
+      ctx.lineTo(-2, -10);
+      ctx.lineTo(4, -18);
+      ctx.lineTo(10, -9);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (light < 0.6 || wolf.isAlpha) {
+      ctx.fillStyle = wolf.isAlpha ? PALETTE.alphaEye : PALETTE.wolfEye;
+      ctx.beginPath();
+      ctx.arc(18, -8, wolf.isAlpha ? 3 : 2.2, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.fillStyle = '#1c1c1c';
@@ -262,10 +303,12 @@ export function createRenderer(canvas) {
       ctx.arc(18, -8, 2, 0, Math.PI * 2);
       ctx.fill();
     }
+    const maxHp = wolf.isAlpha ? ALPHA.hp : 3;
     for (let i = 0; i < wolf.hp; i += 1) {
-      ctx.fillStyle = '#e5534b';
+      ctx.fillStyle = wolf.isAlpha ? '#ff2e2e' : '#e5534b';
       ctx.fillRect(-12 + i * 9, -30, 7, 3);
     }
+    void maxHp;
     ctx.restore();
   }
 
@@ -314,12 +357,52 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  /** Drifting clouds by day, rising embers by the fires, fireflies at night. */
+  function drawAmbience(state, light, time) {
+    if (light > 0.85) {
+      // Soft clouds sliding across the sky.
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      for (let i = 0; i < 4; i += 1) {
+        const cx = ((i * 340 + time * 9 + 200) % 1500) - 110;
+        const cy = 56 + i * 34;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 64, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 34, cy + 6, 44, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Embers rising from every lit campfire.
+    for (const fire of state.fires) {
+      for (let i = 0; i < 7; i += 1) {
+        const cycle = ((time * 0.5 + i / 7 + fire.x * 0.01) % 1);
+        const ex = fire.x + Math.sin((i * 2.3 + time) * 1.7) * 14 * (1 - cycle);
+        const ey = fire.y - 8 - cycle * 64;
+        ctx.fillStyle = `rgba(255, ${Math.round(150 - cycle * 60)}, 40, ${0.85 * (1 - cycle)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (light < 0.6) {
+      // Fireflies wandering the dark wilds.
+      for (let i = 0; i < 14; i += 1) {
+        const fx = (i * 97 + Math.sin(time * 0.6 + i * 1.9) * 46 + 140) % FIELD.width;
+        const fy = 140 + ((i * 61) % 420) + Math.cos(time * 0.8 + i * 2.7) * 22;
+        const glow = 0.35 + 0.4 * Math.abs(Math.sin(time * 1.4 + i));
+        ctx.fillStyle = `rgba(220, 255, 120, ${glow})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
   function drawHud(state, best, light) {
     const p = state.player;
     ctx.textBaseline = 'alphabetic';
     // Top bar.
     ctx.fillStyle = PALETTE.hudPanel;
-    ctx.fillRect(16, 14, 330, 64);
+    ctx.fillRect(16, 14, 330, 88);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `700 22px ${FONT}`;
     ctx.fillText(`Day ${state.day}`, 30, 42);
@@ -327,6 +410,15 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.muted;
     const clock = state.timeOfDay < NIGHT_START ? 'Day' : 'Night';
     ctx.fillText(`${clock} ${Math.floor(state.timeOfDay)}s / ${DAY_LENGTH}s`, 30, 64);
+    // Today's quest, with its progress.
+    if (state.quest) {
+      ctx.font = `600 13px ${FONT}`;
+      ctx.fillStyle = state.quest.done ? '#ffd23e' : '#e8e4c8';
+      const qtext = state.quest.done
+        ? `✓ ${state.quest.text.replace('Quest: ', '')} (+${state.quest.bonus})`
+        : `${state.quest.text} (${state.quest.progress}/${state.quest.target})`;
+      ctx.fillText(qtext, 30, 90);
+    }
     for (let i = 0; i < DAWNS_TO_WIN; i += 1) {
       ctx.fillStyle = i < state.dawns ? '#ffd23e' : 'rgba(255,255,255,0.25)';
       ctx.beginPath();
@@ -356,11 +448,11 @@ export function createRenderer(canvas) {
 
     // Inventory, bottom left.
     ctx.fillStyle = PALETTE.hudPanel;
-    ctx.fillRect(16, FIELD.height - 58, 330, 42);
+    ctx.fillRect(16, FIELD.height - 58, 400, 42);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `700 16px ${FONT}`;
     const inv = state.inv;
-    ctx.fillText(`Wood ${inv.wood}   Stone ${inv.stone}   Berry ${inv.berry}   Meat ${inv.meat}`, 30, FIELD.height - 31);
+    ctx.fillText(`Wood ${inv.wood}   Stone ${inv.stone}   Berry ${inv.berry}   Herb ${inv.herb}   Meat ${inv.meat}`, 30, FIELD.height - 31);
 
     // Score, bottom right.
     ctx.fillStyle = PALETTE.hudPanel;
@@ -382,7 +474,9 @@ export function createRenderer(canvas) {
 
   function hintText(state) {
     const p = state.player;
+    if (state.wolves.some((w) => w.isAlpha && w.fleeT <= 0)) return 'The ALPHA is here! 6 axe hits — it drops 2 meat. Stay in the firelight!';
     if (state.wolves.length > 0) return 'Wolves! Space / click to swing your axe — or stay in the firelight.';
+    if (p.health < 60 && state.inv.herb > 0) return 'Q — Use a healing herb to mend your wounds.';
     if (p.hunger < 35 && (state.inv.berry > 0 || state.inv.meat > 0)) return 'Q — Eat something before you starve.';
     if (state.fires.length === 0 && state.inv.wood >= BUILD.campfire.wood && state.inv.stone >= BUILD.campfire.stone) {
       return '1 — Build a campfire (5 wood, 3 stone) before night falls.';
@@ -390,7 +484,7 @@ export function createRenderer(canvas) {
     if (state.shelters.length < BUILD.maxShelters && state.inv.wood >= BUILD.shelter.wood && state.inv.stone >= BUILD.shelter.stone) {
       return '2 — Build a shelter (8 wood, 4 stone) to rest at dawn.';
     }
-    return 'WASD — Move · E — Gather · Q — Eat · 1 — Campfire · 2 — Shelter';
+    return 'WASD — Move · E — Gather wood, stone, berries, herbs · Q — Eat / Heal · 1 — Campfire · 2 — Shelter';
   }
 
   function drawHint(state) {
@@ -441,6 +535,7 @@ export function createRenderer(canvas) {
       for (const fire of state.fires) drawFire(fire, state.time, light);
       for (const wolf of state.wolves) drawWolf(wolf, light, state.time);
       drawPlayer(state.player, state.time);
+      drawAmbience(state, light, state.time);
       if (light < 0.6) {
         const veil = (0.6 - light) * 0.55;
         ctx.fillStyle = `rgba(8, 14, 40, ${veil})`;
@@ -472,9 +567,10 @@ export function createRenderer(canvas) {
           'Survive the Wilds',
           '',
           'Gather by day. Build by dusk. Outlast the wolves by night.',
-          `Survive ${DAWNS_TO_WIN} dawns to win.`,
+          `Survive ${DAWNS_TO_WIN} dawns to win — and beware the Alpha from night two.`,
+          'Daily quests pay bonus score. Healing herbs mend your wounds.',
           '',
-          'WASD / Arrows — Move      E — Gather      Q — Eat',
+          'WASD / Arrows — Move      E — Gather      Q — Eat / Heal',
           'Space / Click — Swing axe      1 — Campfire      2 — Shelter',
           '',
           'Press Space or click to begin',
@@ -487,7 +583,7 @@ export function createRenderer(canvas) {
           `You fell on day ${state.day}, after ${state.dawns} ${state.dawns === 1 ? 'dawn' : 'dawns'}.`,
           `Score ${state.score}   ·   Best ${Math.max(best, state.score)}`,
           '',
-          'Gathered ' + state.gathers + ' · Wolves slain ' + state.kills + ' · Built ' + state.built,
+          'Gathered ' + state.gathers + ' · Wolves slain ' + state.kills + ' · Alphas slain ' + state.alphaKills + ' · Quests ' + state.questsDone + ' · Built ' + state.built,
           '',
           'Press Space to try again',
         ], '#e5534b');
@@ -496,7 +592,7 @@ export function createRenderer(canvas) {
           'You survived the wilds!',
           `Score ${state.score}   ·   Best ${Math.max(best, state.score)}`,
           '',
-          'Gathered ' + state.gathers + ' · Wolves slain ' + state.kills + ' · Built ' + state.built,
+          'Gathered ' + state.gathers + ' · Wolves slain ' + state.kills + ' · Alphas slain ' + state.alphaKills + ' · Quests ' + state.questsDone + ' · Built ' + state.built,
           '',
           'Press Space to play again',
         ], '#ffd23e');

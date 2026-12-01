@@ -36,6 +36,9 @@ export const FOOD = {
   berryHunger: 18,
   meatHunger: 35,
   meatHealth: 8,
+  /** A healing herb: mends wounds first, then fills a little hunger. */
+  herbHealth: 30,
+  herbHunger: 6,
 };
 
 export const BUILD = {
@@ -65,20 +68,45 @@ export const WOLF = {
   maxCount: 5,
 };
 
+/** The Alpha: one great grey wolf from the second night on, tougher, faster,
+ *  harder-hitting — and worth two meats when it falls. */
+export const ALPHA = {
+  radius: 21,
+  speed: 172,
+  biteRange: 34,
+  biteDamage: 16,
+  biteCooldown: 1.1,
+  hp: 6,
+  firstNight: 2,
+  meatDrop: 2,
+};
+
+/** One quest per day: finish it for a score bonus and a word of praise. */
+export const QUESTS = [
+  { id: 'fire', text: 'Quest: build a campfire before nightfall', target: 1, bonus: 50 },
+  { id: 'slay', text: 'Quest: slay 2 wolves', target: 2, bonus: 75 },
+  { id: 'alpha', text: 'Quest: slay the Alpha wolf', target: 1, bonus: 100 },
+];
+
 export const NODES = {
   trees: 9,
   rocks: 6,
   bushes: 5,
+  herbs: 4,
   treeHits: 3,
   rockHits: 3,
   bushHits: 2,
+  herbHits: 2,
   /** Berries picked from one bush in a single gather. */
   bushYield: 2,
+  /** Herbs picked from one plant in a single gather. */
+  herbYield: 1,
 };
 
 export const SCORE = {
   gather: 5,
   wolfKill: 20,
+  alphaKill: 50,
   dawn: 100,
 };
 
@@ -94,6 +122,11 @@ export const PALETTE = {
   rockDark: '#6e737a',
   berryLeaf: '#3e7d3a',
   berryFruit: '#d94f5c',
+  herbLeaf: '#4c8a44',
+  herbBloom: '#c9a0e8',
+  alphaFur: '#4a4a55',
+  alphaDark: '#33333d',
+  alphaEye: '#ff2e2e',
   player: '#e88030',
   playerDark: '#b25f1e',
   wolf: '#7d838d',

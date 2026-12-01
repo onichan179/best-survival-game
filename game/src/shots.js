@@ -90,9 +90,13 @@ export function stageShot(name, world) {
   if (name === 'night') {
     // A survivor who gathered through the day: a lit campfire, some food, and
     // the night just fallen — then the wolves come and the pilot holds the light.
+    // It is the second night, so the ALPHA hunts with the pack.
+    state.day = 2;
+    state.quest = { id: 'slay', text: 'Quest: slay 2 wolves', target: 2, bonus: 75, progress: 0 };
     state.inv.wood = 7;
     state.inv.stone = 4;
     state.inv.berry = 3;
+    state.inv.herb = 1;
     state.inv.meat = 1;
     state.player.x = FIELD.width / 2;
     state.player.y = FIELD.height / 2 + 40;
@@ -106,9 +110,11 @@ export function stageShot(name, world) {
     // and the sun coming up over a survivor who made it.
     state.day = 3;
     state.dawns = 2;
+    state.quest = { id: 'alpha', text: 'Quest: slay the Alpha wolf', target: 1, bonus: 100, progress: 0 };
     state.inv.wood = 13;
     state.inv.stone = 7;
     state.inv.berry = 2;
+    state.inv.herb = 1;
     state.inv.meat = 1;
     state.player.health = 68;
     state.player.hunger = 55;

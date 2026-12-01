@@ -20,8 +20,8 @@ node serve.ts
 | Key | Action |
 | --- | --- |
 | WASD / Arrows | Move |
-| E | Gather (chop pine, mine rock, pick berries) |
-| Q | Eat a berry or wolf meat |
+| E | Gather (chop pine, mine rock, pick berries, pick healing herbs) |
+| Q | Eat a berry or wolf meat — or use a healing herb when hurt |
 | Space / Click | Swing the axe at wolves |
 | 1 | Build a campfire (5 wood, 3 stone) |
 | 2 | Build a shelter (8 wood, 4 stone) |
@@ -31,10 +31,16 @@ node serve.ts
 
 - **One day lasts 75 seconds**: 50 seconds of daylight, then 25 seconds of
   night. At nightfall the wolves come — one more each night.
+- **The Alpha**: from the second night on, a great grey Alpha hunts with the
+  pack. It is bigger, faster and harder-hitting, takes 6 axe hits, and drops
+  2 meat when it falls.
+- **Daily quests**: one quest a day pays bonus score — build a campfire
+  before nightfall (+50), slay 2 wolves (+75), slay the Alpha wolf (+100).
 - **Health and hunger**: hunger drains all the time. Eat berries (or wolf
-  meat) to stay fed; starving drains health.
-- **Gather**: pines give wood, rocks give stone, bushes give berries. Nodes
-  regrow at dawn.
+  meat) to stay fed; starving drains health. Healing herbs mend 30 health —
+  press Q to use one when hurt.
+- **Gather**: pines give wood, rocks give stone, bushes give berries, herb
+  plants give healing herbs. Nodes regrow at dawn.
 - **Build**: a campfire's light keeps wolves back, and standing near it heals
   you. A shelter lets you rest at dawn to recover health and hunger.
 - **Fight**: three axe swings bring a wolf down, and it drops meat.

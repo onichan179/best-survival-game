@@ -2,7 +2,7 @@
 // them. Time runs in fixed steps; every random choice comes from the world's
 // own seeded generator, so the same seed always grows the same wilds.
 
-import { BUILD, DAWNS_TO_WIN, DAY_LENGTH, FIELD, FOOD, NIGHT_START, NODES, PLAYER, SCORE, WOLF } from './config.js';
+import { ALPHA, BUILD, DAWNS_TO_WIN, DAY_LENGTH, FIELD, FOOD, NIGHT_START, NODES, PLAYER, QUESTS, SCORE, WOLF } from './config.js';
 import { createRandom } from './random.js';
 
 export const EVENT_GATHER = 1;
@@ -17,6 +17,7 @@ export const EVENT_OVER = 128;
 export const KIND_TREE = 'tree';
 export const KIND_ROCK = 'rock';
 export const KIND_BUSH = 'bush';
+export const KIND_HERB = 'herb';
 
 const SPAWN = { x: FIELD.width / 2, y: FIELD.height / 2 + 40 };
 
@@ -65,11 +66,12 @@ export function createWorld(seed) {
         health: PLAYER.maxHealth, hunger: PLAYER.maxHunger,
         invuln: 0, swingT: 0, gatherCd: 0, attackCd: 0,
       },
-      inv: { wood: 0, stone: 0, berry: 0, meat: 0 },
+      inv: { wood: 0, stone: 0, berry: 0, meat: 0, herb: 0 },
       nodes: [
         ...scatter(KIND_TREE, NODES.trees, NODES.treeHits),
         ...scatter(KIND_ROCK, NODES.rocks, NODES.rockHits),
         ...scatter(KIND_BUSH, NODES.bushes, NODES.bushHits),
+        ...scatter(KIND_HERB, NODES.herbs, NODES.herbHits),
       ],
       decor,
       stars,
@@ -79,7 +81,10 @@ export function createWorld(seed) {
       score: 0,
       gathers: 0,
       kills: 0,
+      alphaKills: 0,
       built: 0,
+      quest: { ...QUESTS[0], progress: 0 },
+      questsDone: 0,
       over: false,
       won: false,
       message: 'Gather wood and stone before dark. Wolves hunt at night.',
@@ -92,6 +97,19 @@ export function createWorld(seed) {
   function say(text, seconds = 3) {
     state.message = text;
     state.messageT = seconds;
+  }
+
+  /** Count one step toward today's quest; on completion, pay the bonus. */
+  function questProgress(id, amount = 1) {
+    const q = state.quest;
+    if (!q || q.done || q.id !== id) return;
+    q.progress += amount;
+    if (q.progress >= q.target) {
+      q.done = true;
+      state.questsDone += 1;
+      state.score += q.bonus;
+      say(`Quest complete! +${q.bonus} score — ${q.text.replace('Quest: ', '')}.`, 4);
+    }
   }
 
   function isNight() {
@@ -121,7 +139,20 @@ export function createWorld(seed) {
       else if (edge === 1) { x = random.range(30, FIELD.width - 30); y = FIELD.height - 24; }
       else if (edge === 2) { x = 24; y = random.range(30, FIELD.height - 30); }
       else { x = FIELD.width - 24; y = random.range(30, FIELD.height - 30); }
-      state.wolves.push({ x, y, hp: WOLF.hp, biteCd: random.range(0, 0.5), fleeT: 0, pacing: random.pick([-1, 1]) });
+      state.wolves.push({ x, y, hp: WOLF.hp, biteCd: random.range(0, 0.5), fleeT: 0, pacing: random.pick([-1, 1]), isAlpha: false });
+    }
+    // From the second night on, the Alpha hunts with the pack.
+    if (state.day >= ALPHA.firstNight) {
+      const edge = random.int(0, 4);
+      let x = 0;
+      let y = 0;
+      if (edge === 0) { x = random.range(30, FIELD.width - 30); y = 24; }
+      else if (edge === 1) { x = random.range(30, FIELD.width - 30); y = FIELD.height - 24; }
+      else if (edge === 2) { x = 24; y = random.range(30, FIELD.height - 30); }
+      else { x = FIELD.width - 24; y = random.range(30, FIELD.height - 30); }
+      state.wolves.push({ x, y, hp: ALPHA.hp, biteCd: 0.5, fleeT: 0, pacing: random.pick([-1, 1]), isAlpha: true });
+      say(`Night ${state.day} — ${count} ${count === 1 ? 'wolf' : 'wolves'} on the hunt, and the ALPHA leads them!`, 4);
+      return;
     }
     say(`Night ${state.day} — ${count} ${count === 1 ? 'wolf' : 'wolves'} on the hunt!`, 4);
   }
@@ -132,6 +163,9 @@ export function createWorld(seed) {
     state.score += SCORE.dawn;
     for (const node of state.nodes) node.hits = node.maxHits;
     for (const wolf of state.wolves) wolf.fleeT = 0.01;
+    // A new day brings a new quest.
+    const next = QUESTS[Math.min(state.day - 1, QUESTS.length - 1)];
+    state.quest = { ...next, progress: 0 };
     const nearShelter = state.shelters.some((s) => dist(state.player.x, state.player.y, s.x, s.y) < BUILD.shelterRestRadius);
     if (nearShelter) {
       state.player.health = Math.min(PLAYER.maxHealth, state.player.health + BUILD.restHealth);
@@ -151,14 +185,15 @@ export function createWorld(seed) {
     const p = state.player;
     for (let i = state.wolves.length - 1; i >= 0; i -= 1) {
       const wolf = state.wolves[i];
+      const stats = wolf.isAlpha ? ALPHA : WOLF;
       if (wolf.biteCd > 0) wolf.biteCd -= dt;
       if (wolf.fleeT > 0) {
         wolf.fleeT += dt;
         const dx = wolf.x - FIELD.width / 2;
         const dy = wolf.y - FIELD.height / 2;
         const len = Math.hypot(dx, dy) || 1;
-        wolf.x += (dx / len) * WOLF.speed * 1.2 * dt;
-        wolf.y += (dy / len) * WOLF.speed * 1.2 * dt;
+        wolf.x += (dx / len) * stats.speed * 1.2 * dt;
+        wolf.y += (dy / len) * stats.speed * 1.2 * dt;
         if (wolf.fleeT > 6 || wolf.x < -30 || wolf.x > FIELD.width + 30 || wolf.y < -30 || wolf.y > FIELD.height + 30) {
           state.wolves.splice(i, 1);
         }
@@ -176,26 +211,26 @@ export function createWorld(seed) {
         const push = BUILD.fireLightRadius + 8 - fl;
         wolf.x += (fx / fl) * push;
         wolf.y += (fy / fl) * push;
-        vx = (-fy / fl) * wolf.pacing * WOLF.speed * 0.5;
-        vy = (fx / fl) * wolf.pacing * WOLF.speed * 0.5;
+        vx = (-fy / fl) * wolf.pacing * stats.speed * 0.5;
+        vy = (fx / fl) * wolf.pacing * stats.speed * 0.5;
       } else {
-        vx = ((p.x - wolf.x) / (d || 1)) * WOLF.speed;
-        vy = ((p.y - wolf.y) / (d || 1)) * WOLF.speed;
+        vx = ((p.x - wolf.x) / (d || 1)) * stats.speed;
+        vy = ((p.y - wolf.y) / (d || 1)) * stats.speed;
       }
       wolf.x += vx * dt;
       wolf.y += vy * dt;
       wolf.x = Math.max(16, Math.min(FIELD.width - 16, wolf.x));
       wolf.y = Math.max(16, Math.min(FIELD.height - 16, wolf.y));
-      if (d < WOLF.biteRange && wolf.biteCd <= 0 && p.invuln <= 0 && !state.over) {
-        p.health -= WOLF.biteDamage;
-        wolf.biteCd = WOLF.biteCooldown;
+      if (d < stats.biteRange && wolf.biteCd <= 0 && p.invuln <= 0 && !state.over) {
+        p.health -= stats.biteDamage;
+        wolf.biteCd = stats.biteCooldown;
         p.invuln = PLAYER.invulnerable;
         state.shake = 0.35;
         const kx = (p.x - wolf.x) / (d || 1);
         const ky = (p.y - wolf.y) / (d || 1);
         p.x = Math.max(20, Math.min(FIELD.width - 20, p.x + kx * 26));
         p.y = Math.max(20, Math.min(FIELD.height - 20, p.y + ky * 26));
-        say('A wolf bit you! Get to your campfire!', 2.5);
+        say(wolf.isAlpha ? 'The ALPHA bit you! Fight it off or run to the firelight!' : "A wolf bit you! Get to your campfire!", 2.5);
         events |= EVENT_HIT;
       }
     }
@@ -312,6 +347,11 @@ export function createWorld(seed) {
         say(node.hits > 0 ? 'Mined stone.' : 'Mined stone. The rock is spent.', 1.5);
         return 'stone';
       }
+      if (node.kind === KIND_HERB) {
+        state.inv.herb += NODES.herbYield;
+        say(node.hits > 0 ? 'Picked a healing herb. Press Q to use it when hurt.' : 'Picked the last herb from this plant.', 1.5);
+        return 'herb';
+      }
       state.inv.berry += NODES.bushYield;
       say(node.hits > 0 ? `Picked ${NODES.bushYield} berries.` : 'Picked the last berries from this bush.', 1.5);
       return 'berry';
@@ -331,20 +371,37 @@ export function createWorld(seed) {
         wolf.hp -= 1;
         if (wolf.hp <= 0) {
           state.wolves.splice(i, 1);
-          state.inv.meat += 1;
-          state.kills += 1;
-          state.score += SCORE.wolfKill;
-          kills += 1;
-          say('Wolf down! +1 meat. Cook it by eating (Q).', 2.5);
+          if (wolf.isAlpha) {
+            state.inv.meat += ALPHA.meatDrop;
+            state.alphaKills += 1;
+            state.score += SCORE.alphaKill;
+            kills += 1;
+            questProgress('alpha');
+            say(`ALPHA DOWN! +${ALPHA.meatDrop} meat, +${SCORE.alphaKill} score. The pack fears you now.`, 3);
+          } else {
+            state.inv.meat += 1;
+            state.kills += 1;
+            state.score += SCORE.wolfKill;
+            kills += 1;
+            questProgress('slay');
+            say('Wolf down! +1 meat. Cook it by eating (Q).', 2.5);
+          }
         }
       }
       return kills;
     },
 
-    /** Eat a berry first, else meat. Returns what was eaten, or null. */
+    /** Eat a healing herb first when hurt, else a berry, else meat. Returns what was eaten, or null. */
     tryEat() {
       const p = state.player;
       if (state.over || state.won) return null;
+      if (state.inv.herb > 0 && p.health < PLAYER.maxHealth) {
+        state.inv.herb -= 1;
+        p.health = Math.min(PLAYER.maxHealth, p.health + FOOD.herbHealth);
+        p.hunger = Math.min(PLAYER.maxHunger, p.hunger + FOOD.herbHunger);
+        say('Used a healing herb. Health up!', 1.5);
+        return 'herb';
+      }
       if (state.inv.berry > 0 && p.hunger < PLAYER.maxHunger) {
         state.inv.berry -= 1;
         p.hunger = Math.min(PLAYER.maxHunger, p.hunger + FOOD.berryHunger);
@@ -362,7 +419,7 @@ export function createWorld(seed) {
         say('Already full and healthy.', 1.5);
         return null;
       }
-      say('Nothing to eat — gather berries or hunt a wolf.', 2);
+      say('Nothing to eat — gather berries, herbs or hunt a wolf.', 2);
       return null;
     },
 
@@ -385,6 +442,7 @@ export function createWorld(seed) {
         y: Math.max(40, Math.min(FIELD.height - 40, p.y + p.faceY * 42)),
       });
       state.built += 1;
+      questProgress('fire');
       say('Campfire lit! Its light keeps wolves back. Stand close to heal.', 3);
       return true;
     },
