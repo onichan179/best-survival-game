@@ -18,6 +18,7 @@ export const KIND_TREE = 'tree';
 export const KIND_ROCK = 'rock';
 export const KIND_BUSH = 'bush';
 export const KIND_HERB = 'herb';
+export const KIND_MUSHROOM = 'mushroom';
 
 const SPAWN = { x: FIELD.width / 2, y: FIELD.height / 2 + 40 };
 
@@ -37,7 +38,7 @@ export function createWorld(seed) {
       const x = random.range(60, FIELD.width - 60);
       const y = random.range(90, FIELD.height - 60);
       if (dist(x, y, SPAWN.x, SPAWN.y) < 110) continue;
-      if (placed.some((n) => dist(x, y, n.x, n.y) < 95)) continue;
+      if (placed.some((n) => dist(x, y, n.x, n.y) < 72)) continue;
       placed.push({ kind, x, y, hits, maxHits: hits });
     }
     return placed;
@@ -46,15 +47,83 @@ export function createWorld(seed) {
   function freshState() {
     random = createRandom(seed);
     const decor = [];
-    for (let i = 0; i < 110; i += 1) {
+    // Two ponds first, so the ground draws under everything else.
+    const ponds = [];
+    for (let i = 0; i < 2; i += 1) {
+      const px = random.range(160, FIELD.width - 160);
+      const py = random.range(180, FIELD.height - 170);
+      if (dist(px, py, SPAWN.x, SPAWN.y) < 220) continue;
+      ponds.push({ x: px, y: py, rx: random.range(52, 78), ry: random.range(30, 44) });
+    }
+    for (const pond of ponds) {
+      decor.push({ kind: 'pond', x: pond.x, y: pond.y, rx: pond.rx, ry: pond.ry });
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2 + random.range(-0.3, 0.3);
+        decor.push({ kind: 'reed', x: pond.x + Math.cos(a) * (pond.rx + random.range(2, 10)), y: pond.y + Math.sin(a) * (pond.ry + random.range(2, 8)) });
+      }
+    }
+    // A worn dirt trail winds out from the camp in three directions, so the
+    // middle of the map reads as walked-on ground, not blank grass.
+    for (let d = 0; d < 3; d += 1) {
+      const ang = (d / 3) * Math.PI * 2 + random.range(-0.4, 0.4);
+      let tx = SPAWN.x;
+      let ty = SPAWN.y;
+      for (let s = 0; s < 7; s += 1) {
+        tx += Math.cos(ang) * 72 + random.range(-16, 16);
+        ty += Math.sin(ang) * 52 + random.range(-16, 16);
+        if (tx < 50 || tx > FIELD.width - 50 || ty < 90 || ty > FIELD.height - 50) break;
+        decor.push({ kind: 'patch', x: tx, y: ty, r: random.range(16, 26) });
+      }
+    }
+    // Ground cover, thick: grass tufts everywhere, ferns and saplings between
+    // the pines, flowers, pebbles and soft patches of lighter grass.
+    for (let i = 0; i < 320; i += 1) {
       decor.push({ x: random.range(0, FIELD.width), y: random.range(0, FIELD.height), kind: random.pick(['tuft', 'tuft', 'tuft', 'flower', 'pebble']) });
+    }
+    for (let i = 0; i < 30; i += 1) {
+      decor.push({ x: random.range(0, FIELD.width), y: random.range(0, FIELD.height), kind: 'fern' });
+    }
+    for (let i = 0; i < 26; i += 1) {
+      decor.push({ x: random.range(40, FIELD.width - 40), y: random.range(80, FIELD.height - 40), kind: 'sapling' });
+    }
+    for (let i = 0; i < 14; i += 1) {
+      decor.push({ x: random.range(40, FIELD.width - 40), y: random.range(80, FIELD.height - 40), kind: 'shrub' });
+    }
+    for (let i = 0; i < 6; i += 1) {
+      decor.push({ x: random.range(50, FIELD.width - 50), y: random.range(100, FIELD.height - 50), kind: 'log' });
+    }
+    for (let i = 0; i < 6; i += 1) {
+      decor.push({ x: random.range(50, FIELD.width - 50), y: random.range(100, FIELD.height - 50), kind: 'stump' });
+    }
+    for (let i = 0; i < 8; i += 1) {
+      decor.push({ x: random.range(50, FIELD.width - 50), y: random.range(100, FIELD.height - 50), kind: 'glowstone' });
     }
     for (let i = 0; i < 14; i += 1) {
       decor.push({ x: random.range(40, FIELD.width - 40), y: random.range(80, FIELD.height - 40), kind: 'patch', r: random.range(18, 42) });
     }
+    for (let i = 0; i < 20; i += 1) {
+      decor.push({ x: random.range(40, FIELD.width - 40), y: random.range(80, FIELD.height - 40), kind: 'grasspatch', r: random.range(26, 54) });
+    }
     const stars = [];
     for (let i = 0; i < 60; i += 1) {
       stars.push({ x: random.range(0, FIELD.width), y: random.range(0, 300), r: random.range(0.6, 1.8) });
+    }
+    // Ambient wildlife: deer and rabbits grazing, birds crossing the sky.
+    // They wander on fixed sine paths, so the same seed always moves them
+    // the same way and they never consume the world's random stream.
+    const animals = [];
+    for (let i = 0; i < 2; i += 1) {
+      animals.push({ kind: 'deer', bx: random.range(150, FIELD.width - 150), by: random.range(140, FIELD.height - 120), ph: random.range(0, 6.28), x: 0, y: 0, face: 1 });
+    }
+    for (let i = 0; i < 3; i += 1) {
+      animals.push({ kind: 'rabbit', bx: random.range(120, FIELD.width - 120), by: random.range(140, FIELD.height - 100), ph: random.range(0, 6.28), x: 0, y: 0, face: 1 });
+    }
+    for (let i = 0; i < 3; i += 1) {
+      animals.push({ kind: 'bird', bx: random.range(0, FIELD.width), by: random.range(60, 220), ph: random.range(0, 6.28), x: 0, y: 0, face: 1 });
+    }
+    for (const a of animals) {
+      a.x = a.bx;
+      a.y = a.by;
     }
     return {
       time: 0,
@@ -66,15 +135,17 @@ export function createWorld(seed) {
         health: PLAYER.maxHealth, hunger: PLAYER.maxHunger,
         invuln: 0, swingT: 0, gatherCd: 0, attackCd: 0,
       },
-      inv: { wood: 0, stone: 0, berry: 0, meat: 0, herb: 0 },
+      inv: { wood: 0, stone: 0, berry: 0, meat: 0, herb: 0, mushroom: 0 },
       nodes: [
         ...scatter(KIND_TREE, NODES.trees, NODES.treeHits),
         ...scatter(KIND_ROCK, NODES.rocks, NODES.rockHits),
         ...scatter(KIND_BUSH, NODES.bushes, NODES.bushHits),
         ...scatter(KIND_HERB, NODES.herbs, NODES.herbHits),
+        ...scatter(KIND_MUSHROOM, NODES.mushrooms, NODES.mushroomHits),
       ],
       decor,
       stars,
+      animals,
       fires: [],
       shelters: [],
       wolves: [],
@@ -179,6 +250,45 @@ export function createWorld(seed) {
       return EVENT_DAWN | EVENT_WIN;
     }
     return EVENT_DAWN;
+  }
+
+  /** Wildlife wanders on fixed sine paths around its home spot and bolts
+   *  when the survivor comes close. Purely ambient: nothing here changes
+   *  score, hunger or the wolves. */
+  function stepAnimals(dt) {
+    const p = state.player;
+    for (const a of state.animals) {
+      if (a.kind === 'bird') {
+        a.x += 46 * dt * a.face;
+        if (a.x > FIELD.width + 30) { a.x = -30; a.by = 60 + ((a.by * 7 + 130) % 160); }
+        if (a.x < -30) { a.x = FIELD.width + 30; a.by = 60 + ((a.by * 7 + 130) % 160); }
+        a.y = a.by + Math.sin(state.time * 1.7 + a.ph) * 14;
+        continue;
+      }
+      const d = dist(a.x, a.y, p.x, p.y);
+      if (d < 110 && !state.over) {
+        // Bolt away from the survivor.
+        const kx = (a.x - p.x) / (d || 1);
+        const ky = (a.y - p.y) / (d || 1);
+        const sp = a.kind === 'deer' ? 150 : 190;
+        a.x += kx * sp * dt;
+        a.y += ky * sp * dt;
+        a.face = kx >= 0 ? 1 : -1;
+      } else {
+        // Graze in a slow loop around home; rabbits hop in bursts.
+        const wob = a.kind === 'deer' ? 0.11 : 0.35;
+        const rad = a.kind === 'deer' ? 46 : 26;
+        const nx = a.bx + Math.sin(state.time * wob + a.ph) * rad;
+        const ny = a.by + Math.cos(state.time * wob * 0.8 + a.ph) * rad * 0.6;
+        const hop = a.kind === 'rabbit' ? Math.max(0, Math.sin(state.time * 3.1 + a.ph)) : 1;
+        const prevX = a.x;
+        a.x += (nx - a.x) * Math.min(1, dt * 2 * hop);
+        a.y += (ny - a.y) * Math.min(1, dt * 2 * hop);
+        if (Math.abs(a.x - prevX) > 0.05) a.face = a.x > prevX ? 1 : -1;
+      }
+      a.x = Math.max(24, Math.min(FIELD.width - 24, a.x));
+      a.y = Math.max(90, Math.min(FIELD.height - 24, a.y));
+    }
   }
 
   function stepWolves(dt, events) {
@@ -314,6 +424,7 @@ export function createWorld(seed) {
       }
 
       events = stepWolves(dt, events);
+      stepAnimals(dt);
 
       if (p.health <= 0) {
         p.health = 0;
@@ -329,7 +440,7 @@ export function createWorld(seed) {
       if (state.over || state.won || p.gatherCd > 0) return null;
       const found = world.nearestNode();
       if (!found) {
-        say('Nothing to gather here — find a pine, a rock or a berry bush.', 2);
+        say('Nothing to gather here — find a pine, a rock, a berry bush or a mushroom patch.', 2);
         return null;
       }
       const node = found.node;
@@ -351,6 +462,11 @@ export function createWorld(seed) {
         state.inv.herb += NODES.herbYield;
         say(node.hits > 0 ? 'Picked a healing herb. Press Q to use it when hurt.' : 'Picked the last herb from this plant.', 1.5);
         return 'herb';
+      }
+      if (node.kind === KIND_MUSHROOM) {
+        state.inv.mushroom += NODES.mushroomYield;
+        say(node.hits > 0 ? 'Picked a wild mushroom. Press Q to eat it when hungry.' : 'Picked the last mushroom from this patch.', 1.5);
+        return 'mushroom';
       }
       state.inv.berry += NODES.bushYield;
       say(node.hits > 0 ? `Picked ${NODES.bushYield} berries.` : 'Picked the last berries from this bush.', 1.5);
@@ -408,6 +524,13 @@ export function createWorld(seed) {
         say('Ate a berry. Hunger up.', 1.5);
         return 'berry';
       }
+      if (state.inv.mushroom > 0 && (p.hunger < PLAYER.maxHunger || p.health < PLAYER.maxHealth)) {
+        state.inv.mushroom -= 1;
+        p.hunger = Math.min(PLAYER.maxHunger, p.hunger + FOOD.mushroomHunger);
+        p.health = Math.min(PLAYER.maxHealth, p.health + FOOD.mushroomHealth);
+        say('Ate a wild mushroom. Hunger and a little health up.', 1.5);
+        return 'mushroom';
+      }
       if (state.inv.meat > 0 && (p.hunger < PLAYER.maxHunger || p.health < PLAYER.maxHealth)) {
         state.inv.meat -= 1;
         p.hunger = Math.min(PLAYER.maxHunger, p.hunger + FOOD.meatHunger);
@@ -419,7 +542,7 @@ export function createWorld(seed) {
         say('Already full and healthy.', 1.5);
         return null;
       }
-      say('Nothing to eat — gather berries, herbs or hunt a wolf.', 2);
+      say('Nothing to eat — gather berries, mushrooms, herbs or hunt a wolf.', 2);
       return null;
     },
 

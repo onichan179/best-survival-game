@@ -69,6 +69,97 @@ export function createRenderer(canvas) {
         ctx.beginPath();
         ctx.ellipse(d.x, d.y, d.r, d.r * 0.6, 0, 0, Math.PI * 2);
         ctx.fill();
+      } else if (d.kind === 'grasspatch') {
+        ctx.fillStyle = mix('#26331f', '#6fa055', light);
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, d.r, d.r * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.kind === 'pond') {
+        ctx.fillStyle = mix('#16303a', PALETTE.pondDeep, light);
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, d.rx, d.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mix('#2a5560', PALETTE.pondWater, light);
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, d.rx - 6, d.ry - 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(d.x - d.rx * 0.25, d.y - d.ry * 0.2, d.rx * 0.3, 3, -0.2, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (d.kind === 'reed') {
+        ctx.strokeStyle = mix('#1e2c1c', '#4d8a4a', light);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - 3, d.y - 16);
+        ctx.moveTo(d.x + 3, d.y);
+        ctx.lineTo(d.x + 4, d.y - 13);
+        ctx.stroke();
+      } else if (d.kind === 'fern') {
+        ctx.strokeStyle = mix('#22301f', '#4c8a44', light);
+        ctx.lineWidth = 2;
+        for (const s of [-1, 0, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(d.x, d.y);
+          ctx.quadraticCurveTo(d.x + s * 7, d.y - 9, d.x + s * 11, d.y - 15);
+          ctx.stroke();
+        }
+      } else if (d.kind === 'sapling') {
+        ctx.fillStyle = mix('#3a2c1c', PALETTE.trunk, light);
+        ctx.fillRect(d.x - 2, d.y - 2, 4, 10);
+        ctx.fillStyle = mix(PALETTE.pineDark, PALETTE.pine, light);
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y - 24);
+        ctx.lineTo(d.x + 11, d.y - 2);
+        ctx.lineTo(d.x - 11, d.y - 2);
+        ctx.closePath();
+        ctx.fill();
+      } else if (d.kind === 'shrub') {
+        ctx.fillStyle = mix('#2c3d24', '#4c8a44', light);
+        ctx.beginPath();
+        ctx.arc(d.x - 9, d.y, 10, 0, Math.PI * 2);
+        ctx.arc(d.x + 9, d.y - 2, 11, 0, Math.PI * 2);
+        ctx.arc(d.x, d.y - 8, 10, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.kind === 'log') {
+        ctx.fillStyle = mix('#3a2a18', '#7a5230', light);
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, 26, 8, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mix('#5c4630', '#a9835a', light);
+        ctx.beginPath();
+        ctx.ellipse(d.x + 24, d.y + 4, 6, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.kind === 'stump') {
+        ctx.fillStyle = mix('#3a2a18', '#7a5230', light);
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, 12, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mix('#5c4630', '#c9a878', light);
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y - 2, 9, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.kind === 'glowstone') {
+        ctx.fillStyle = mix('#3a4a44', '#8d9299', light);
+        ctx.beginPath();
+        ctx.moveTo(d.x - 9, d.y + 4);
+        ctx.lineTo(d.x - 5, d.y - 7);
+        ctx.lineTo(d.x + 5, d.y - 8);
+        ctx.lineTo(d.x + 9, d.y + 4);
+        ctx.closePath();
+        ctx.fill();
+        if (light < 0.6) {
+          ctx.fillStyle = `rgba(127, 224, 192, ${0.25 + 0.2 * Math.sin(d.x)})`;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y - 2, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = PALETTE.glowstone;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y - 2, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (d.kind === 'tuft') {
         ctx.strokeStyle = mix('#22301f', '#4c7a3d', light);
         ctx.lineWidth = 2;
@@ -154,6 +245,32 @@ export function createRenderer(canvas) {
           ctx.arc(bx, by, 4, 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+    } else if (node.kind === 'mushroom') {
+      if (light < 0.6 && node.hits > 0) {
+        ctx.fillStyle = 'rgba(217, 95, 75, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, -6, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = mix('#8a7a5a', PALETTE.mushroomStem, light);
+      ctx.fillRect(-2, -8, 4, 12);
+      ctx.fillRect(9, -5, 4, 9);
+      if (node.hits > 0) {
+        ctx.fillStyle = mix('#7a2a20', PALETTE.mushroomCap, light);
+        ctx.beginPath();
+        ctx.arc(0, -9, 8, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(11, -6, 6, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.beginPath();
+        ctx.arc(-3, -12, 1.6, 0, Math.PI * 2);
+        ctx.arc(3, -10, 1.4, 0, Math.PI * 2);
+        ctx.fill();
       }
     } else {
       ctx.fillStyle = mix(PALETTE.berryLeaf, '#4c8a44', light);
@@ -312,6 +429,72 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  function drawAnimals(state, light, time) {
+    for (const a of state.animals) {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      if (a.kind === 'bird') {
+        const flap = Math.sin(time * 10 + a.ph) * 5;
+        ctx.strokeStyle = mix('#1c241c', '#2e2e38', light);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.quadraticCurveTo(-3, -6 - flap, 0, 0);
+        ctx.quadraticCurveTo(3, -6 - flap, 8, 0);
+        ctx.stroke();
+      } else if (a.kind === 'deer') {
+        ctx.scale(a.face, 1);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 16, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mix(PALETTE.deerDark, PALETTE.deerFur, light);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 17, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(14, -8, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = mix(PALETTE.deerDark, '#4a3520', light);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(12, -13);
+        ctx.lineTo(10, -20);
+        ctx.moveTo(15, -13);
+        ctx.lineTo(16, -21);
+        ctx.stroke();
+        ctx.fillStyle = mix(PALETTE.deerDark, PALETTE.deerFur, light);
+        ctx.fillRect(-12, 4, 3, 9);
+        ctx.fillRect(-5, 4, 3, 9);
+        ctx.fillRect(5, 4, 3, 9);
+        ctx.fillRect(11, 4, 3, 9);
+      } else {
+        // Rabbit: a small grey puff that hops.
+        const hop = Math.max(0, Math.sin(time * 3.1 + a.ph)) * -4;
+        ctx.translate(0, hop);
+        ctx.scale(a.face, 1);
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.beginPath();
+        ctx.ellipse(0, 6, 9, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mix('#6e6a60', PALETTE.rabbitFur, light);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(8, -5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(5, -14, 2.5, 9);
+        ctx.fillRect(9, -14, 2.5, 9);
+        ctx.fillStyle = '#1c1c1c';
+        ctx.beginPath();
+        ctx.arc(10, -6, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawPlayer(p, time) {
     if (p.invuln > 0 && Math.floor(time * 12) % 2 === 0) return;
     ctx.save();
@@ -362,9 +545,9 @@ export function createRenderer(canvas) {
     if (light > 0.85) {
       // Soft clouds sliding across the sky.
       ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-      for (let i = 0; i < 4; i += 1) {
-        const cx = ((i * 340 + time * 9 + 200) % 1500) - 110;
-        const cy = 56 + i * 34;
+      for (let i = 0; i < 6; i += 1) {
+        const cx = ((i * 240 + time * 9 + 200) % 1500) - 110;
+        const cy = 48 + i * 26;
         ctx.beginPath();
         ctx.ellipse(cx, cy, 64, 16, 0, 0, Math.PI * 2);
         ctx.ellipse(cx + 34, cy + 6, 44, 12, 0, 0, Math.PI * 2);
@@ -385,7 +568,7 @@ export function createRenderer(canvas) {
     }
     if (light < 0.6) {
       // Fireflies wandering the dark wilds.
-      for (let i = 0; i < 14; i += 1) {
+      for (let i = 0; i < 24; i += 1) {
         const fx = (i * 97 + Math.sin(time * 0.6 + i * 1.9) * 46 + 140) % FIELD.width;
         const fy = 140 + ((i * 61) % 420) + Math.cos(time * 0.8 + i * 2.7) * 22;
         const glow = 0.35 + 0.4 * Math.abs(Math.sin(time * 1.4 + i));
@@ -448,11 +631,11 @@ export function createRenderer(canvas) {
 
     // Inventory, bottom left.
     ctx.fillStyle = PALETTE.hudPanel;
-    ctx.fillRect(16, FIELD.height - 58, 400, 42);
+    ctx.fillRect(16, FIELD.height - 58, 480, 42);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `700 16px ${FONT}`;
     const inv = state.inv;
-    ctx.fillText(`Wood ${inv.wood}   Stone ${inv.stone}   Berry ${inv.berry}   Herb ${inv.herb}   Meat ${inv.meat}`, 30, FIELD.height - 31);
+    ctx.fillText(`Wood ${inv.wood}   Stone ${inv.stone}   Berry ${inv.berry}   Herb ${inv.herb}   Shroom ${inv.mushroom}   Meat ${inv.meat}`, 30, FIELD.height - 31);
 
     // Score, bottom right.
     ctx.fillStyle = PALETTE.hudPanel;
@@ -484,7 +667,7 @@ export function createRenderer(canvas) {
     if (state.shelters.length < BUILD.maxShelters && state.inv.wood >= BUILD.shelter.wood && state.inv.stone >= BUILD.shelter.stone) {
       return '2 — Build a shelter (8 wood, 4 stone) to rest at dawn.';
     }
-    return 'WASD — Move · E — Gather wood, stone, berries, herbs · Q — Eat / Heal · 1 — Campfire · 2 — Shelter';
+    return 'WASD — Move · E — Gather wood, stone, berries, herbs, mushrooms · Q — Eat / Heal · 1 — Campfire · 2 — Shelter';
   }
 
   function drawHint(state) {
@@ -531,6 +714,7 @@ export function createRenderer(canvas) {
       }
       drawGround(state, light);
       for (const node of state.nodes) drawNode(node, light);
+      drawAnimals(state, light, state.time);
       for (const s of state.shelters) drawShelter(s, light);
       for (const fire of state.fires) drawFire(fire, state.time, light);
       for (const wolf of state.wolves) drawWolf(wolf, light, state.time);

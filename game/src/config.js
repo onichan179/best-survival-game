@@ -39,6 +39,9 @@ export const FOOD = {
   /** A healing herb: mends wounds first, then fills a little hunger. */
   herbHealth: 30,
   herbHunger: 6,
+  /** A wild mushroom: a small meal that also mends a little. */
+  mushroomHunger: 14,
+  mushroomHealth: 4,
 };
 
 export const BUILD = {
@@ -88,19 +91,26 @@ export const QUESTS = [
   { id: 'alpha', text: 'Quest: slay the Alpha wolf', target: 1, bonus: 100 },
 ];
 
+/** The wilds are dense now: pines crowd the field, stones and berry bushes
+ *  hide between them, and mushrooms sprout in the damp shade. Counts are
+ *  high enough that no stretch of ground sits empty for long. */
 export const NODES = {
-  trees: 9,
-  rocks: 6,
-  bushes: 5,
-  herbs: 4,
+  trees: 18,
+  rocks: 10,
+  bushes: 10,
+  herbs: 8,
+  mushrooms: 7,
   treeHits: 3,
   rockHits: 3,
   bushHits: 2,
   herbHits: 2,
+  mushroomHits: 2,
   /** Berries picked from one bush in a single gather. */
   bushYield: 2,
   /** Herbs picked from one plant in a single gather. */
   herbYield: 1,
+  /** Mushrooms picked from one patch in a single gather. */
+  mushroomYield: 1,
 };
 
 export const SCORE = {
@@ -124,6 +134,14 @@ export const PALETTE = {
   berryFruit: '#d94f5c',
   herbLeaf: '#4c8a44',
   herbBloom: '#c9a0e8',
+  mushroomCap: '#d95f4b',
+  mushroomStem: '#e8dcc0',
+  deerFur: '#8a6a42',
+  deerDark: '#6b4f30',
+  rabbitFur: '#b9b3a8',
+  pondWater: '#3d7a8a',
+  pondDeep: '#2a5a68',
+  glowstone: '#7fe0c0',
   alphaFur: '#4a4a55',
   alphaDark: '#33333d',
   alphaEye: '#ff2e2e',

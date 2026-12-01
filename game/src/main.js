@@ -120,7 +120,7 @@ function runGame() {
     if (actions & ACTION_GATHER) {
       const got = world.tryGather();
       if (got === 'wood' || got === 'stone') sound.chop();
-      else if (got === 'berry') sound.pickup();
+      else if (got === 'berry' || got === 'mushroom') sound.pickup();
     }
     if (actions & ACTION_ATTACK) {
       sound.swing();
